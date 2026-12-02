@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.AgenticTelemetry" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/obsidian_base</item>
+        <item name="android:statusBarColor">@color/obsidian_base</item>
+        <item name="android:navigationBarColor">@color/obsidian_base</item>
+    </style>
+    <color name="obsidian_base">#0A0A0C</color>
+</resources>

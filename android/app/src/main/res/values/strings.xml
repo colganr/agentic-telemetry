@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Agentic Telemetry</string>
+    <string name="widget_name">Agentic Telemetry HUD</string>
+    <string name="widget_description">Tahoe Liquid Glass AI quota gauges, credit ledger, and reset timers</string>
+</resources>

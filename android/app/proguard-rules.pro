@@ -1,0 +1,3 @@
+-keep class io.github.colganr.agentictelemetry.data.** { *; }
+-keepattributes *Annotation*, InnerClasses
+-dontwarn java.awt.**

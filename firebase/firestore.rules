@@ -1,0 +1,103 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection: telemetry_users/{userId}/snapshots
+// Document ID: "latest" (single-document overwrite pattern; arbitrary IDs rejected)
+// Authentication: Firebase Auth (Email/Password) shared by the user's macOS
+//                 Agentic Telemetry engine and paired Android device under the
+//                 exact same UID (`userId`). Anonymous and public access are
+//                 strictly denied.
+// Fields:
+//   - telemetry_json: string (required, length > 2 && <= 200000) - serialized telemetry snapshot JSON
+//   - updated_epoch: int | float (required, > 1700000000) - snapshot update timestamp epoch
+//   - schema_version: int (required, >= 1 && <= 100) - payload schema version
+//   - source_host: string (optional, length <= 128) - originating macOS host identifier
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated via non-anonymous Firebase Auth
+    function isAuthenticated() {
+      return request.auth != null &&
+             request.auth.uid is string &&
+             request.auth.uid.size() > 0 &&
+             (!('firebase' in request.auth.token) ||
+              request.auth.token.firebase.sign_in_provider != 'anonymous');
+    }
+
+    // Check if the authenticated user owns the path-scoped resource
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Validate that the document contains only the allowed fields
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    // Validate that all required fields exist on the document
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update)
+    // ===============================================================
+
+    function isValidTelemetrySnapshot(data) {
+      return hasOnlyAllowedFields(data, ['telemetry_json', 'updated_epoch', 'schema_version', 'source_host']) &&
+             hasRequiredFields(data, ['telemetry_json', 'updated_epoch', 'schema_version']) &&
+             data.telemetry_json is string &&
+             data.telemetry_json.size() > 2 &&
+             data.telemetry_json.size() <= 200000 &&
+             (data.updated_epoch is int || data.updated_epoch is float) &&
+             data.updated_epoch > 1700000000 &&
+             data.schema_version is int &&
+             data.schema_version >= 1 &&
+             data.schema_version <= 100 &&
+             (!('source_host' in data) ||
+              (data.source_host is string && data.source_host.size() <= 128));
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /telemetry_users/{userId}/snapshots/{snapshotId} {
+      // Only the owning authenticated user can read their telemetry snapshots
+      allow read: if isOwner(userId);
+
+      // Only the owning authenticated user can create/overwrite the "latest" snapshot,
+      // and all payload fields must pass strict schema, type, and size validation
+      allow create: if isOwner(userId) &&
+                       snapshotId == 'latest' &&
+                       isValidTelemetrySnapshot(request.resource.data);
+
+      allow update: if isOwner(userId) &&
+                       snapshotId == 'latest' &&
+                       isValidTelemetrySnapshot(request.resource.data);
+
+      // Allow the owning user to revoke/clear their cloud sync state cleanly
+      allow delete: if isOwner(userId);
+    }
+
+    // ===============================================================
+    // Default Deny
+    // ===============================================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

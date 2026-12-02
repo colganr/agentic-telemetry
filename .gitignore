@@ -1,0 +1,17 @@
+.build/
+dist/
+*.app
+*.apk
+*.jks
+*.keystore
+*.pyc
+__pycache__/
+android/local.properties
+android/app/google-services.json
+android/.gradle/
+android/app/build/
+android/.kotlin/
+firebase/.firebaserc
+firebase/.firebase/
+.env
+.DS_Store
